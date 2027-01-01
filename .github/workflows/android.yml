@@ -13,7 +13,7 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -31,3 +31,23 @@ jobs:
           name: Scroll-of-Revelation-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      - name: Publish download release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp app/build/outputs/apk/debug/app-debug.apk scroll-of-revelation.apk
+          sha256sum scroll-of-revelation.apk > scroll-of-revelation.apk.sha256
+          zip -0 scroll-of-revelation.zip scroll-of-revelation.apk scroll-of-revelation.apk.sha256
+          notes="Scroll of Revelation Android APK from commit ${GITHUB_SHA} (run #${GITHUB_RUN_NUMBER}). Debug-signed for sideloading, not a Play Store release."
+          if gh release view scroll-release-latest >/dev/null 2>&1; then
+            gh release upload scroll-release-latest scroll-of-revelation.apk scroll-of-revelation.apk.sha256 scroll-of-revelation.zip --clobber
+            gh release edit scroll-release-latest --notes "$notes"
+          else
+            gh release create scroll-release-latest scroll-of-revelation.apk scroll-of-revelation.apk.sha256 scroll-of-revelation.zip \
+              --target "$GITHUB_SHA" \
+              --title "Scroll of Revelation - Latest Android APK" \
+              --notes "$notes"
+          fi
